@@ -1,4 +1,4 @@
-<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="theme-color" content="#F3F7FB"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ұлттық мектеп лигасы DIGITAL v32</title>
+<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="theme-color" content="#F3F7FB"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ұлттық мектеп лигасы DIGITAL v33</title>
 <style>
 :root{color-scheme:light;
 --canvas:#F3F7FB;--surface:#fff;--ink:#12263A;--ink-2:#2A425A;--muted:#52667A;--line:#DCE5EE;--line-2:#C3D1DE;
@@ -991,6 +991,20 @@ window.renderResults=function(){
 };
 
 /* ----- Орынның негіздемесі ----- */
+const OWN_NAMES={
+  togyz:['өзара кездесу ұпайы','ұлдар 1-тақтасының ұпайы','қыздар 1-тақтасының ұпайы','ұлдар 2-тақтасының ұпайы','қыздар 2-тақтасының ұпайы'],
+  football:['жеңіс саны','өзара кездесу ұпайы','өзара гол айырмасы','өзара соққан гол','жалпы гол айырмасы','жалпы соққан гол'],
+  futsal:['жеңіс саны','өзара кездесу ұпайы','өзара гол айырмасы','өзара соққан гол','жалпы гол айырмасы','жалпы соққан гол'],
+  volleyball:['жеңіс саны','өзара кездесу ұпайы','сет айырмасы','доп айырмасы','жинаған доп'],
+  tabletennis:['өзара кездесу ұпайы','сет айырмасы','жинаған сет'],
+  asyk:['өзара кездесу ұпайы','партия айырмасы','ұпай айырмасы']};
+function ownModel(){
+  const O=window.__umlOwn,sp=comp.sport,rows=O.standingsAll(),ms=O.idx().filter(([m])=>!O.isPO(m)),bk={};
+  rows.forEach(r=>{const k=(r.grp||'')+'|'+r.pts;(bk[k]=bk[k]||[]).push(r)});
+  Object.values(bk).forEach(b=>{const H=O.h2h(b.map(x=>x.id),ms);b.forEach(x=>{x._k=O.keyOf(x,H,sp)})});
+  const N=OWN_NAMES[sp]||['өзара кездесу ұпайы','ұпай айырмасы','ұпай айырмасы','жинаған ұпай'];
+  const n=(rows[0]&&rows[0]._k||N).length,order=[...Array(n).keys()];
+  return {own:true,rows,order,main:'ұпай',name:k=>N[k]||('көрсеткіш '+(k+1)),legend:()=>'',val:(x,k)=>(x._k&&x._k[k])||0}}
 function model(){
   const sp=comp.sport;
   if(sp==='chess'&&comp.kind==='team'){
@@ -1005,14 +1019,15 @@ function model(){
     const N={bh:BH,sb:'Зоннеборн-Бергер',wins:'жеңіс саны'};
     const L={bh:BH+' — қарсыластардың жинаған ұпайларының қосындысы',sb:'Зоннеборн-Бергер — жеңген қарсыластардың ұпайы мен тең ойнаған қарсыластар ұпайының жартысы',wins:'Жеңіс саны'};
     return {rows:chessIndividualStandings(),order,main:'ұпай',name:k=>N[k]||k,legend:k=>L[k]||'',val:(x,k)=>k==='bh'?x.bh:k==='sb'?x.sb:k==='wins'?x.w:0}}
+  if(window.__umlOwn&&sp!=='chess'&&sp!=='athletics')return ownModel();
   const dn=sp==='volleyball'||sp==='tabletennis'?'сет айырмасы':sp==='basketball'||sp==='asyk'||sp==='togyz'?'ұпай айырмасы':'гол айырмасы';
   return {rows:standings(),order:['diff','for'],main:'ұпай',name:k=>k==='diff'?dn:'жинаған / соққан есеп',legend:k=>k==='diff'?'Айырма — жинаған мен жіберіп алған есептің айырмасы':'Жинаған есеп — барлық матчтағы жалпы есеп',val:(x,k)=>x[k]||0}}
-function rankRows(M,rows){let rank=0;rows.forEach((x,i)=>{if(!i||x.pts!==rows[i-1].pts||M.order.some(k=>M.val(x,k)!==M.val(rows[i-1],k)))rank=i+1;x._r=rank});return rows}
+function rankRows(M,rows){if(M.own){rows.forEach(x=>{x._r=x.rank});return rows}let rank=0;rows.forEach((x,i)=>{if(!i||x.pts!==rows[i-1].pts||M.order.some(k=>M.val(x,k)!==M.val(rows[i-1],k)))rank=i+1;x._r=rank});return rows}
 function why(M,x,y,above){
   const w=above?'озды':'кем',sg=above?'>':'<';
   if(x.pts!==y.pts)return `${M.main} бойынша ${w} (${f(x.pts)} ${sg} ${f(y.pts)})`;
   for(const k of M.order){const a=M.val(x,k),b=M.val(y,k);if(a!==b)return `${M.main} тең (${f(x.pts)}); ${M.name(k)} бойынша ${w} (${f(a)} ${sg} ${f(b)})`}
-  return `${M.main} бойынша да, барлық қосымша көрсеткіш бойынша да тең — орын бөлісіледі`}
+  return M.own?`${M.main} та, барлық қосымша көрсеткіш те тең — орынды жеребе шешеді`:`${M.main} бойынша да, барлық қосымша көрсеткіш бойынша да тең — орын бөлісіледі`}
 function explain(M,rows){
   rankRows(M,rows);
   return rows.map((x,i)=>{
@@ -1020,7 +1035,7 @@ function explain(M,rows){
     if(i===0){const y=rows[1];return `${y._r}-орындағы «${y.name}» ${comp.kind==='team'?'командасынан':'ойыншысынан'}: ${why(M,x,y,true)}`}
     const y=rows[i-1];return `${y._r}-орындағы «${y.name}» ${comp.kind==='team'?'командасына':'ойыншысына'} қарағанда: ${why(M,x,y,false)}`})}
 function ruleLine(M){return `<b>Теңдік ережесі:</b> ${M.main[0].toUpperCase()+M.main.slice(1)} → ${M.order.map(k=>M.name(k)).join(' → ')}.`}
-function legend(M){return '<ul>'+M.order.map(k=>M.legend(k)).filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('')+'</ul>'}
+function legend(M){const L=M.order.map(k=>M.legend(k)).filter(Boolean);return L.length?'<ul>'+L.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul>':''}
 const _rs=window.renderStandings;
 window.renderStandings=function(){
   _rs();if(!comp||comp.sport==='athletics')return;
@@ -1461,7 +1476,7 @@ function calc(m,i){
   }
   return R;
 }
-window.__umlCalc=calc;
+window.__umlCalc=function(m,i){const r=calc(m,i);r.complete=!!r.done;return r};
 window.normalizedMatch=function(m,i){if(!own())return null;const r=calc(m,i);return r.done?r.w:null};
 window.scoreComplete=function(m,s){const i=comp.matches.indexOf(m);return i<0?false:calc(m,i).done};
 window.scoreSummary=function(m,i){const r=calc(m,i);return {complete:r.done,a:r.sa||r.ga,b:r.sb||r.gb,sa:r.sa,sb:r.sb,r}};
@@ -1528,6 +1543,7 @@ function standingsAll(){
 }
 const _std=window.standings;
 window.standings=function(){return own()?standingsAll():_std.apply(this,arguments)};
+window.__umlOwn={h2h,keyOf,idx,isPO,standingsAll};
 
 /* ---------- Жеребе ---------- */
 function groupsFor(n){return n<=6?1:n<=8?2:n<=11?3:4}
@@ -2330,5 +2346,22 @@ const start=()=>{btn();if(/[?&]judge\b/.test(location.search)||location.hash==='
 if(document.readyState!=='loading')start();else document.addEventListener('DOMContentLoaded',start);
 })();
 
+</script>
+<script>
+/* v33: тоғызқұмалақ / үстел теннисі хаттамасындағы матч нәтижесі */
+(function(){
+const prev=window.umlProtocolResult;
+const F=v=>String(v).replace('.',',');
+window.umlProtocolResult=function(m,i){
+  if(!comp||!m||!m.b||(comp.sport!=='togyz'&&comp.sport!=='tabletennis'))return prev(m,i);
+  const c=window.__umlCalc(m,i),s=(comp.scores&&comp.scores[i])||{},solo=comp.kind==='individual',W=x=>x==='a'?'А':x==='b'?'В':'тең';
+  if(!c.done)return 'Нәтиже енгізілмеген';
+  if(comp.sport==='togyz'){
+    if(solo)return (s.winner==='a'?'А жеңді':s.winner==='b'?'В жеңді':'Тең ойын');
+    return 'Тақталар: '+(s.b||[]).slice(0,4).map((x,j)=>(j+1)+'-тақта: '+W(x)).join('; ')+' | Тақта есебі '+F(c.sa)+':'+F(c.sb)+' | Ұпай '+c.pa+':'+c.pb}
+  if(solo)return 'Партия есебі '+c.sa+':'+c.sb;
+  const L=['A–X','B–Y','C–Z','A–Y','B–X'],r=(s.r||[]).slice(0,5),n=r.filter(Boolean).length;
+  return 'Жұптар: '+r.slice(0,n).map((x,j)=>L[j]+': '+W(x)).join('; ')+' | Матч есебі '+c.sa+':'+c.sb};
+})();
 </script>
 </body></html>
