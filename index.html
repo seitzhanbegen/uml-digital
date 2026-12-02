@@ -1704,7 +1704,8 @@ function inputs(m,i){
   }
   if(k==='togyz'){
     let h='<p class="muted"><b>4 тақта</b> (2 ұл + 2 қыз) · команда жеңісі 2, тең 1, жеңіліс 0 ұпай</p><div class="grid">';
-    for(let q=0;q<4;q++){const r=(s.b||[])[q]||'';h+='<div><label>'+(q+1)+'-тақта'+(q>=2?' (қыздар)':' (ұлдар)')+'</label><select onchange="uTg('+i+','+q+',this.value)"><option value="">—</option><option value="a"'+(r==='a'?' selected':'')+'>'+a+' жеңді</option><option value="d"'+(r==='d'?' selected':'')+'>Тең</option><option value="b"'+(r==='b'?' selected':'')+'>'+b+' жеңді</option></select></div>'}
+    const pn=(id,q)=>{const e=ent(id)||{};const n=q<2?(e.boys||[])[q]:(e.girls||[])[q-2];return n?E(n):E(nm(id))};
+    for(let q=0;q<4;q++){const r=(s.b||[])[q]||'',pa=pn(m.a,q),pb=pn(m.b,q);h+='<div><label>'+(q+1)+'-тақта'+(q>=2?' (қыздар)':' (ұлдар)')+'<br><b>'+pa+' — '+pb+'</b></label><select onchange="uTg('+i+','+q+',this.value)"><option value="">—</option><option value="a"'+(r==='a'?' selected':'')+'>'+pa+' жеңді</option><option value="d"'+(r==='d'?' selected':'')+'>Тең</option><option value="b"'+(r==='b'?' selected':'')+'>'+pb+' жеңді</option></select></div>'}
     return h+'</div>';
   }
   return '';
