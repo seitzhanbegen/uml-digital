@@ -2112,22 +2112,40 @@ const pct=r=>Math.round(r*100)+' %';
 function genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const b=new Uint8Array(8);(window.crypto||window.msCrypto).getRandomValues(b);let s='';for(const x of b)s+=A[x%A.length];return s.slice(0,4)+'-'+s.slice(4)}
 
 /* ================== МҰҒАЛІМ ПАНЕЛІ ================== */
-const eligible=()=>typeof comp!=='undefined'&&comp&&comp.sport==='chess'&&comp.kind==='individual';
+const eligible=()=>typeof comp!=='undefined'&&comp&&((comp.sport==='chess'&&comp.kind==='individual')||comp.sport==='togyz'||comp.sport==='tabletennis');
+const isChess=()=>comp.sport==='chess';
+const jmode=()=>{if(comp.sport==='togyz')return comp.kind==='team'?{t:'boards',n:4,draw:true}:{t:'res'};if(comp.sport==='tabletennis')return comp.kind==='team'?{t:'boards',n:5,draw:false}:{t:'score'};return{t:'res'}};
+const validFor=(md,w)=>{if(!w)return false;if(md.t==='boards')return md.n===4?/^[abd](,[abd]){3}$/.test(w):/^[ab](,[ab]){4}$/.test(w);if(md.t==='score'){if(!/^[0-3]:[0-3]$/.test(w))return false;const[p,q]=w.split(':').map(Number);return Math.max(p,q)===3&&Math.min(p,q)<3}return RES.includes(w)};
+function encCur(m){const i=comp.matches.indexOf(m),s=(comp.scores&&comp.scores[i])||{},md=jmode();
+ if(md.t==='boards'){const arr=(comp.sport==='togyz'?(s.b||[]):(s.r||[])).slice(0,md.n);return arr.length===md.n&&arr.every(x=>x)?arr.join(','):''}
+ if(md.t==='score')return(s.a==null||s.b==null)?'':s.a+':'+s.b;
+ return s.winner||''}
+const curVal=m=>isChess()?(IR(m).winner||''):encCur(m);
+const doneM=m=>{if(isChess())return typeof chessMatchDone==='function'?chessMatchDone(m):!!IR(m).winner;const c=window.__umlCalc&&window.__umlCalc(m,comp.matches.indexOf(m));return!!(c&&c.done)};
+const provCount=()=>{const st=isChess()?(comp.individualResults||{}):(comp.judgeMeta||{});return Object.values(st).filter(r=>r&&r.source==='judge'&&r.status==='provisional').length};
+function boardsOf(m){const md=jmode(),A=entryOf(m.a)||{},B=entryOf(m.b)||{},g=(e,k,n)=>(e[k]||[])[n]||'';
+ if(md.t==='boards'){const P=[[g(A,'boys',0),g(B,'boys',0)],[g(A,'boys',1),g(B,'boys',1)],[g(A,'girls',0),g(B,'girls',0)]];
+  if(md.n===4){P.push([g(A,'girls',1),g(B,'girls',1)]);return{mode:'boards',draw:true,pairs:P}}
+  P.push([g(A,'boys',0),g(B,'boys',1)],[g(A,'boys',1),g(B,'boys',0)]);return{mode:'boards',draw:false,pairs:P}}
+ if(md.t==='score')return{mode:'score'};return null}
+function valText(m){const r=IR(m),a=entryOf(m.a)||{},b=entryOf(m.b)||{},md=jmode(),v=curVal(m);if(!v)return'—';
+ if(!isChess()&&md.t==='boards'){const c=window.__umlCalc(m,comp.matches.indexOf(m));return c&&c.done?c.sa+' : '+c.sb:'—'}
+ if(md.t==='score')return v;return v==='a'?h(a.name)+' жеңді':v==='b'?h(b.name)+' жеңді':v==='draw'?'Тең':'—'}
 const tcode=()=>LS.get('uml_sync_code')||'';
 let roster=[],newCode=null,msg='',busy=false,published=false;
 const key=()=>String(comp.id);
 const entryOf=id=>(comp.entries||[]).find(e=>e.id===id);
 const rounds=()=>[...new Set((comp.matches||[]).filter(m=>m.b).map(m=>m.round))].sort((a,b)=>a-b);
-const lastRound=()=>{const r=rounds();return r.length?r[r.length-1]:0};
-const IR=m=>(comp.individualResults&&comp.individualResults[m.id])||{};
+const lastRound=()=>{const r=rounds();if(!r.length)return 0;const open=r.find(n=>(comp.matches||[]).some(m=>m.round===n&&m.b&&!doneM(m)));return open!==undefined?open:r[r.length-1]};
+const IR=m=>((typeof comp!=='undefined'&&comp&&comp.sport==='chess')?(comp.individualResults&&comp.individualResults[m.id]):(comp.judgeMeta&&comp.judgeMeta[m.id]))||{};
 function gradeRange(){const a=String(comp.age||'');if(/5\s*[–-]\s*6/.test(a))return[7,8];if(/7\s*[–-]\s*8/.test(a))return[9,11];if(/9\s*[–-]\s*11/.test(a))return[9,11];return[7,11]}
 function judgeProblem(j){if(!j.active)return'өшірілген';if(j.grade==null)return'сыныбы белгісіз';const[lo,hi]=gradeRange();
  if(j.grade<lo||j.grade>hi)return'бұл санатқа сынып ережесі бойынша жарамайды ('+lo+(hi>lo?'–'+hi:'')+'-сынып керек)';
- if((comp.entries||[]).some(e=>norm(e.name)===norm(j.name)))return'осы жарыстың қатысушысы';return''}
+ if((comp.entries||[]).some(e=>norm(e.name)===norm(j.name)||[...(e.boys||[]),...(e.girls||[]),...(e.players||[])].some(x=>norm(x)===norm(j.name))))return'осы жарыстың қатысушысы';return''}
 function matchAllows(j,m){const jc=normCls(j.class);if(!jc)return true;return![m.a,m.b].some(id=>{const e=entryOf(id);return e&&normCls(e.className)===jc})}
 const picked=()=>roster.filter(j=>(comp.judgePick||{})[j.id]&&!judgeProblem(j));
 function lockedM(m){return!!IR(m).locked}
-function hasOwn(m){const r=IR(m);return!!r.winner&&r.source!=='judge'}
+function hasOwn(m){const r=IR(m);return isChess()?(!!r.winner&&r.source!=='judge'):(doneM(m)&&r.source!=='judge')}
 
 function assignRound(round){comp.judgeAssign=comp.judgeAssign||{};const pk=picked(),byId={};pk.forEach(j=>byId[j.id]=j);const load={};pk.forEach(j=>load[j.id]=0);
  const ms=comp.matches.filter(m=>m.round===round&&m.b&&!lockedM(m)&&!hasOwn(m));
@@ -2143,7 +2161,7 @@ async function publish(){const round=lastRound();if(!round)return alert('Алд�
  if(!picked().length)return alert('Тізімнен осы жарысқа жарайтын төрешілерді белгілеңіз (✓).');
  busy=true;msg='';renderPanel();
  try{const a=assignRound(round);
-  const items=comp.matches.filter(m=>m.b&&comp.judgeAssign&&comp.judgeAssign[m.id]).map(m=>({id:m.id,round:m.round,a:(entryOf(m.a)||{}).name||'',b:(entryOf(m.b)||{}).name||'',judge:comp.judgeAssign[m.id]}));
+  const items=comp.matches.filter(m=>m.b&&comp.judgeAssign&&comp.judgeAssign[m.id]).map(m=>({id:m.id,round:m.round,a:(entryOf(m.a)||{}).name||'',b:(entryOf(m.b)||{}).name||'',judge:comp.judgeAssign[m.id],boards:boardsOf(m)}));
   const r=await rpc('uml_t_publish',{p_code:tcode(),p_comp:key(),p_title:comp.cname||'Жарыс',p_matches:items});
   if(!r||!r.ok)throw new Error((r&&r.error)||'белгісіз қате');
   published=true;comp.judgePublished=true;persist();
@@ -2151,7 +2169,20 @@ async function publish(){const round=lastRound();if(!round)return alert('Алд�
  }catch(e){msg='Қате: '+e.message}
  busy=false;renderAll()}
 
-function applyResults(list){if(!eligible())return;if(typeof chessEnsureStores==='function')chessEnsureStores();let changed=false;
+function applyNew(list){let ch=false;const md=jmode();
+ for(const x of list||[]){const m=(comp.matches||[]).find(z=>z.id===x.id);if(!m||!m.b)continue;const i=comp.matches.indexOf(m);
+  const meta=(comp.judgeMeta&&comp.judgeMeta[m.id])||{},fin=x.status!=='provisional',want=fin?x.final:x.result;
+  if(!validFor(md,want))continue;
+  if(doneM(m)&&meta.source!=='judge')continue;
+  if(meta.source==='judge'&&!fin&&meta.submitted&&encCur(m)&&encCur(m)!==meta.submitted)continue;
+  const before=encCur(m);comp.scores=comp.scores||{};const sc=comp.scores[i]=comp.scores[i]||{};
+  if(md.t==='boards'){const a=want.split(',');if(comp.sport==='togyz')sc.b=a;else sc.r=a}
+  else if(md.t==='score'){const pq=want.split(':').map(Number);sc.a=pq[0];sc.b=pq[1]}
+  else sc.winner=want;
+  const next=Object.assign({},meta,{source:'judge',judge:x.judge||meta.judge||'',submitted:x.result,status:fin?'confirmed':'provisional',locked:fin});
+  if(before!==encCur(m)||JSON.stringify(next)!==JSON.stringify(meta)){comp.judgeMeta=comp.judgeMeta||{};comp.judgeMeta[m.id]=next;ch=true}}
+ if(ch){persist();renderAll()}return ch}
+function applyResults(list){if(!eligible())return;if(!isChess())return applyNew(list);if(typeof chessEnsureStores==='function')chessEnsureStores();let changed=false;
  for(const x of list||[]){const m=(comp.matches||[]).find(z=>z.id===x.id);if(!m||!m.b)continue;const cur=(comp.individualResults&&comp.individualResults[m.id])||{};
   const fin=x.status!=='provisional';const want=fin?x.final:x.result;if(!RES.includes(want))continue;
   if(cur.winner&&cur.source!=='judge')continue;
@@ -2166,9 +2197,9 @@ async function pull(silent){if(!eligible()||!comp.judgeMode||!tcode())return;
  catch(e){if(!silent){msg='Желі қатесі: '+e.message;renderPanel()}}}
 
 async function confirmRound(){const sel=$('jRound'),round=sel?Number(sel.value):lastRound();if(!round)return;
- const ms=comp.matches.filter(m=>m.round===round&&m.b);const open=ms.filter(m=>typeof chessMatchDone==='function'&&!chessMatchDone(m));
+ const ms=comp.matches.filter(m=>m.round===round&&m.b);const open=ms.filter(m=>!doneM(m));
  if(open.length)return alert(round+'-турда '+open.length+' ойынның нәтижесі енгізілмеген. Алдымен бәрін енгізіңіз.');
- const items=ms.filter(m=>{const r=IR(m);return r.source==='judge'&&r.status==='provisional'&&RES.includes(r.winner)}).map(m=>({id:m.id,final:IR(m).winner}));
+ const items=ms.filter(m=>{const r=IR(m);return r.source==='judge'&&r.status==='provisional'&&validFor(jmode(),curVal(m))}).map(m=>({id:m.id,final:curVal(m)}));
  if(!items.length)return alert('Бұл турда бекітілетін төреші нәтижесі жоқ.');
  if(!confirm(round+'-тур: '+items.length+' нәтижені бекітесіз бе? Бекітілген нәтиже құлыпталады.'))return;
  busy=true;msg='';renderPanel();
@@ -2180,7 +2211,7 @@ async function confirmRound(){const sel=$('jRound'),round=sel?Number(sel.value):
 
 async function unlockMatch(m){if(!confirm('Бұл нәтиже бекітілген. Ашып өзгерту керек пе? (журналға жазылады)')){renderAll();return}
  try{const r=await rpc('uml_t_reopen',{p_code:tcode(),p_comp:key(),p_match:m.id});if(!r||!r.ok)throw new Error((r&&r.error)||'белгісіз қате');
-  const cur=IR(m);comp.individualResults[m.id]=Object.assign({},cur,{locked:false,status:'provisional'});persist();renderAll();alert('Нәтиже ашылды. Енді жаңа нәтижені таңдаңыз.')}
+  const cur=IR(m),nx=Object.assign({},cur,{locked:false,status:'provisional'});if(isChess())comp.individualResults[m.id]=nx;else{comp.judgeMeta=comp.judgeMeta||{};comp.judgeMeta[m.id]=nx}persist();renderAll();alert('Нәтиже ашылды. Енді жаңа нәтижені таңдаңыз.')}
  catch(e){alert('Нәтижені ашу мүмкін болмады: '+e.message);renderAll()}}
 
 async function addJudge(){const name=($('jName').value||'').trim(),grade=Number($('jGrade').value),cls=($('jCls').value||'').trim();
@@ -2196,7 +2227,7 @@ async function setActive(id,v){try{const r=await rpc('uml_t_judge_save',{p_code:
 function pick(id,v){comp.judgePick=comp.judgePick||{};comp.judgePick[id]=!!v;persist();renderPanel()}
 function enable(){if(!tcode()){msg='Алдымен оң жақ төменгі «☁ Синхрондау» батырмасы арқылы кодыңызды енгізіңіз.';renderPanel();return}
  comp.judgeMode=true;persist();msg='';refreshRoster();renderPanel()}
-function disable(){const n=Object.values(comp.individualResults||{}).filter(r=>r&&r.source==='judge'&&r.status==='provisional').length;
+function disable(){const n=provCount();
  if(!confirm('Режимді өшіресіз бе?'+(n?' '+n+' уақытша төреші нәтижесі бар: олар жарыс нәтижесінде қалады, бірақ бекітілмейді.':'')))return;comp.judgeMode=false;persist();renderAll()}
 
 let draft={n:'',g:'',c:''};
@@ -2205,9 +2236,9 @@ function renderPanel(){let card=$('judgeCard');const st=$('standings'),host=st&&
  if(!card){if(!host)return;card=document.createElement('div');card.className='card';card.id='judgeCard';host.parentNode.insertBefore(card,host)}
  if($('jName'))draft={n:$('jName').value,g:$('jGrade').value,c:$('jCls').value};
  if(!eligible()){card.style.display='none';return}card.style.display='';
- if(!comp.judgeMode){card.innerHTML='<h2>5. Жас төреші (пилот)</h2><p class="muted">Оқушы төрешілер өз телефонынан жеке кодпен тек өзіне берілген ойынның нәтижесін енгізеді. Сіз әр турды бір батырмамен бекітесіз. Режим осы жарыс үшін өшіп тұр, қосылмайынша ештеңе өзгермейді.</p>'+(msg?'<p class="notice">'+h(msg)+'</p>':'')+'<div class="actions"><button onclick="__umlJ.enable()">Жас төреші режимін қосу</button></div>';return}
+ if(!comp.judgeMode){card.innerHTML='<h2>5. Жас төреші</h2><p class="muted">Оқушы төрешілер өз телефонынан жеке кодпен тек өзіне берілген ойынның нәтижесін енгізеді. Сіз әр турды бір батырмамен бекітесіз. Режим осы жарыс үшін өшіп тұр, қосылмайынша ештеңе өзгермейді.</p>'+(msg?'<p class="notice">'+h(msg)+'</p>':'')+'<div class="actions"><button onclick="__umlJ.enable()">Жас төреші режимін қосу</button></div>';return}
  const[lo,hi]=gradeRange();
- let html='<h2>5. Жас төреші (пилот)</h2><p class="muted">Ереже: осы жарысты '+lo+(hi>lo?'–'+hi:'')+'-сынып оқушылары төрелейді; төреші жарыс қатысушысы болмайды және өз сыныбының ойынына берілмейді. Нәтиже бірден «уақытша» болады, жеребе жалғаса береді; тур соңында сіз бекітесіз.</p>';
+ let html='<h2>5. Жас төреші</h2><p class="muted">Ереже: осы жарысты '+lo+(hi>lo?'–'+hi:'')+'-сынып оқушылары төрелейді; төреші жарыс қатысушысы болмайды және өз сыныбының ойынына берілмейді. Нәтиже бірден «уақытша» болады, жеребе жалғаса береді; тур соңында сіз бекітесіз.</p>';
  if(msg)html+='<p class="notice">'+h(msg)+'</p>';
  if(newCode)html+='<div class="notice" style="border:2px solid #12906f"><b>«'+h(newCode.name)+'» коды: <span style="font-size:22px;letter-spacing:2px">'+h(newCode.code)+'</span></b><br>Оқушыға беріңіз. Бұл код тек қазір көрінеді (жаңарсаңыз, жоғалады; керек болса «Жаңа код» беріңіз).<div class="actions"><button class="alt" onclick="__umlJ.hideCode()">Жасыру</button></div></div>';
  html+='<h3>Төрешілер тізімі</h3>';
@@ -2218,8 +2249,8 @@ function renderPanel(){let card=$('judgeCard');const st=$('standings'),host=st&&
  const rs=rounds(),cr=lastRound();
  html+='<h3>Ойындарды төрешілерге беру</h3><div class="actions"><button onclick="__umlJ.publish()" '+(busy?'disabled':'')+'>'+(cr?cr+'-турды төрешілерге беру':'Алдымен жеребе құрыңыз')+'</button><button class="alt" onclick="__umlJ.pull()" '+(busy?'disabled':'')+'>Нәтижелерді алу</button></div>';
  if(rs.length){html+='<table><tr><th>Тур</th><th>Ойын</th><th>Төреші</th><th>Нәтиже</th><th>Күйі</th></tr>'+(comp.matches||[]).filter(m=>m.b).map(m=>{const r=IR(m),a=entryOf(m.a)||{},b=entryOf(m.b)||{},jid=(comp.judgeAssign||{})[m.id],j=roster.find(x=>x.id===jid);
-   const wtxt=r.winner==='a'?h(a.name)+' жеңді':r.winner==='b'?h(b.name)+' жеңді':r.winner==='draw'?'Тең':'—';
-   const src=r.source==='judge'?(r.locked?(statLabel[r.status]||'бекітілген')+' 🔒':'уақытша'):(r.winner?'мұғалім':'күтілуде');
+   const wtxt=valText(m);
+   const src=r.source==='judge'?(r.locked?(statLabel[r.status]||'бекітілген')+' 🔒':'уақытша'):(curVal(m)?'мұғалім':'күтілуде');
    return '<tr><td>'+m.round+'</td><td>'+h(a.name)+' — '+h(b.name)+'</td><td>'+h(j?j.name:(r.judge||'—'))+'</td><td>'+wtxt+'</td><td>'+src+'</td></tr>'}).join('')+'</table>';
   html+='<div class="actions"><select id="jRound" style="max-width:160px">'+rs.map(n=>'<option value="'+n+'"'+(n===cr?' selected':'')+'>'+n+'-тур</option>').join('')+'</select><button onclick="__umlJ.confirmRound()" '+(busy?'disabled':'')+'>Турды бекіту</button><button class="alt" onclick="__umlJ.disable()">Режимді өшіру</button></div>'}
  else html+='<div class="actions"><button class="alt" onclick="__umlJ.disable()">Режимді өшіру</button></div>';
@@ -2229,7 +2260,8 @@ function renderPanel(){let card=$('judgeCard');const st=$('standings'),host=st&&
 const ra=window.renderAll;window.renderAll=function(){const r=ra.apply(this,arguments);try{renderPanel()}catch(e){console.error('judge panel',e)}return r};
 const oc=window.openCompetition;window.openCompetition=function(){const r=oc.apply(this,arguments);try{msg='';newCode=null;roster=[];published=!!(comp&&comp.judgePublished);renderPanel();if(eligible()&&comp.judgeMode)refreshRoster()}catch(e){console.error(e)}return r};
 const os=window.setScore;window.setScore=function(i,k,v){if(eligible()&&comp.judgeMode){const m=comp.matches[i];if(m&&IR(m).locked){unlockMatch(m);return}}return os.apply(this,arguments)};
-const odf=window.downloadFinalProtocol;window.downloadFinalProtocol=function(){if(eligible()&&comp.judgeMode){const n=Object.values(comp.individualResults||{}).filter(r=>r&&r.source==='judge'&&r.status==='provisional').length;
+['uS','uTg','uTT'].forEach(n=>{const o=window[n];if(typeof o!=='function')return;window[n]=function(i){if(eligible()&&comp.judgeMode&&!isChess()){const m=comp.matches[i];if(m&&IR(m).locked){unlockMatch(m);return}}return o.apply(this,arguments)}});
+const odf=window.downloadFinalProtocol;window.downloadFinalProtocol=function(){if(eligible()&&comp.judgeMode){const n=provCount();
  if(n){alert('Қорытынды хаттама шықпайды: '+n+' төреші нәтижесі бекітілмеген. «Турды бекіту» батырмасын басыңыз.');return}}return odf.apply(this,arguments)};
 setInterval(()=>{try{if(document.hidden||!eligible()||!comp.judgeMode||!comp.judgePublished)return;const s=$('competition');if(!s||!s.classList.contains('on'))return;const ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;pull(true)}catch(e){}},20000);
 
@@ -2249,9 +2281,20 @@ async function loginJ(){const v=($('jCode').value||'').trim();if(!v){J.msg='Ко
 function logoutJ(){J={code:'',info:null,pick:{},msg:'',tab:'games',busy:false,sent:''};LS.del('uml_judge_code');renderJ()}
 const mk=m=>m.comp+'|'+m.id;
 const KEYS=[];const kidx=k=>{let i=KEYS.indexOf(k);if(i<0){KEYS.push(k);i=KEYS.length-1}return i};
+const findM=k=>(J.info.matches||[]).find(x=>mk(x)===k);
+function stateOf(m,k){const bd=m.boards;if(J.pick[k]!==undefined)return J.pick[k];
+ if(bd&&bd.mode==='boards')return m.result&&m.result.includes(',')?m.result.split(','):[];
+ if(bd&&bd.mode==='score'){const t=(m.result||'').split(':');return t.length===2?{a:t[0],b:t[1]}:{a:'',b:''}}
+ return m.result||''}
+function encState(m,k){const bd=m.boards,st=stateOf(m,k);
+ if(bd&&bd.mode==='boards'){const n=bd.pairs.length;return(Array.isArray(st)&&st.length===n&&st.every(x=>x))?st.join(','):''}
+ if(bd&&bd.mode==='score'){if(st.a===''||st.b===''||st.a==null||st.b==null)return'';const p=Number(st.a),q=Number(st.b);return(Math.max(p,q)===3&&Math.min(p,q)>=0&&Math.min(p,q)<3)?p+':'+q:''}
+ return RES.includes(st)?st:''}
 function chooseJ(i,v){const k=KEYS[i];if(k===undefined)return;J.pick[k]=v;renderJ()}
-async function sendJ(i){const k=KEYS[i];if(k===undefined)return;const m=(J.info.matches||[]).find(x=>mk(x)===k);const v=J.pick[k];if(!m||!RES.includes(v))return;
- const nm=v==='a'?m.a+' жеңді':v==='b'?m.b+' жеңді':'Тең ойын';if(!confirm('Жіберу: '+m.a+' — '+m.b+'\nНәтиже: '+nm+'\n\nДұрыс па?'))return;
+function chooseB(i,q,v){const k=KEYS[i],m=k&&findM(k);if(!m)return;const st=stateOf(m,k),n=m.boards.pairs.length,a=Array.isArray(st)?st.slice():[];for(let x=0;x<n;x++)if(!a[x])a[x]='';a[q]=v;J.pick[k]=a;renderJ()}
+function chooseS(i,side,v){const k=KEYS[i],m=k&&findM(k);if(!m)return;const st=Object.assign({a:'',b:''},stateOf(m,k));st[side]=v;J.pick[k]=st;renderJ()}
+async function sendJ(i){const k=KEYS[i];if(k===undefined)return;const m=(J.info.matches||[]).find(x=>mk(x)===k);if(!m)return;const v=encState(m,k);if(!v)return;
+ const bd=m.boards;const wn=x=>x==='a'?'1':x==='b'?'2':'тең';const nm=bd&&bd.mode==='boards'?v.split(',').map((x,q)=>(q+1)+'-тақта: '+(x==='a'?bd.pairs[q][0]||m.a:x==='b'?bd.pairs[q][1]||m.b:'тең')).join('\n'):bd&&bd.mode==='score'?m.a+' '+v+' '+m.b:(v==='a'?m.a+' жеңді':v==='b'?m.b+' жеңді':'Тең ойын');if(!confirm('Жіберу: '+m.a+' — '+m.b+'\nНәтиже: '+nm+'\n\nДұрыс па?'))return;
  J.busy=true;J.msg='';renderJ();
  try{const r=await rpc('uml_j_submit',{p_code:J.code,p_comp:m.comp,p_match:m.id,p_result:v});
   if(r&&r.ok){delete J.pick[k];J.msg='Жіберілді ✓ Мұғалім тур соңында бекітеді.'}
@@ -2268,13 +2311,17 @@ function renderJ(){const r=jRoot();let o='<div class="jWrap"><div class="jBar"><
   o+='<div class="jLv"><div>Жас төреші картасы</div><h2>'+h(inf.judge.name)+'</h2><div>'+h(inf.judge.class||'')+'</div><h2 style="margin-top:14px">'+h(lv.name)+'</h2><div>Төрелеген (бекітілген) ойын: <b>'+lv.done+'</b>'+(st.provisional?' · күтуде: '+st.provisional:'')+'</div><div>Бекітілу пайызы: <b>'+(lv.done?pct(lv.rate):'—')+'</b></div>'+(nx?'<div class="jBarOut"><div class="jBarIn" style="width:'+Math.min(100,Math.round(lv.done/nx.min*100))+'%"></div></div>':'')+'<small>'+h(need)+'</small></div>'}
  else{const ms=inf.matches||[];if(!ms.length)o+='<div class="jCard">Әзірге сізге ойын берілмеген. Мұғалім ойындарды бергенде осында шығады.</div>';
   const groups={};ms.forEach(m=>{(groups[m.title||'Жарыс']=groups[m.title||'Жарыс']||[]).push(m)});
-  Object.keys(groups).forEach(t=>{o+='<div class="jCard"><b>'+h(t)+'</b>';groups[t].forEach(m=>{const k=mk(m),ki=kidx(k),fin=m.status==='confirmed'||m.status==='corrected',cur=J.pick[k]||m.result||'',lock=fin;
-   o+='<div style="border-top:1px solid #dfe8ee;margin-top:10px;padding-top:8px"><div>'+(m.round?m.round+'-тур · ':'')+'<b>'+h(m.a)+'</b> — <b>'+h(m.b)+'</b></div><div class="jOpt"><button class="'+(cur==='a'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'a\')">'+h(m.a)+' жеңді</button><button class="'+(cur==='draw'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'draw\')">Тең</button><button class="'+(cur==='b'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'b\')">'+h(m.b)+' жеңді</button></div>';
+  Object.keys(groups).forEach(t=>{o+='<div class="jCard"><b>'+h(t)+'</b>';groups[t].forEach(m=>{const k=mk(m),ki=kidx(k),fin=m.status==='confirmed'||m.status==='corrected',lock=fin,bd=m.boards,st=stateOf(m,k),cur=encState(m,k);
+   o+='<div style="border-top:1px solid #dfe8ee;margin-top:10px;padding-top:8px"><div>'+(m.round?m.round+'-тур · ':'')+'<b>'+h(m.a)+'</b> — <b>'+h(m.b)+'</b></div>';
+   if(bd&&bd.mode==='boards'){bd.pairs.forEach((pr,q)=>{const v=Array.isArray(st)?st[q]||'':'',pa=h(pr[0]||m.a),pb=h(pr[1]||m.b);
+     o+='<div style="margin-top:8px"><small>'+(q+1)+'-тақта · '+pa+' — '+pb+'</small><div class="jOpt"><button class="'+(v==='a'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jBoard('+ki+','+q+',\'a\')">'+pa+' жеңді</button>'+(bd.draw?'<button class="'+(v==='d'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jBoard('+ki+','+q+',\'d\')">Тең</button>':'')+'<button class="'+(v==='b'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jBoard('+ki+','+q+',\'b\')">'+pb+' жеңді</button></div></div>'})}
+   else if(bd&&bd.mode==='score'){o+='<p class="muted" style="margin:6px 0 0">5 партияның 3-еуін ұтқан жеңеді. Әрқайсысы ұтқан партия санын жазыңыз.</p><div class="jOpt"><label>'+h(m.a)+' <input class="jIn" type="number" inputmode="numeric" min="0" max="3" style="width:70px" value="'+h(st.a)+'" '+(lock?'disabled':'')+' onchange="__umlJ.jScore('+ki+',\'a\',this.value)"></label><label>'+h(m.b)+' <input class="jIn" type="number" inputmode="numeric" min="0" max="3" style="width:70px" value="'+h(st.b)+'" '+(lock?'disabled':'')+' onchange="__umlJ.jScore('+ki+',\'b\',this.value)"></label></div>'}
+   else{o+='<div class="jOpt"><button class="'+(st==='a'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'a\')">'+h(m.a)+' жеңді</button><button class="'+(st==='draw'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'draw\')">Тең</button><button class="'+(st==='b'?'on':'')+'" '+(lock?'disabled':'')+' onclick="__umlJ.jPick('+ki+',\'b\')">'+h(m.b)+' жеңді</button></div>'}
    if(fin)o+='<span class="jChip ok">Бекітілген 🔒</span>';
-   else{if(J.pick[k]&&J.pick[k]!==m.result)o+='<button class="jB" onclick="__umlJ.jSend('+ki+')" '+(J.busy?'disabled':'')+'>Жіберу</button>';else if(m.result)o+='<span class="jChip wait">Жіберілді · мұғалім бекітеді</span>';else o+='<span class="jChip">Нәтиже күтілуде</span>'}
+   else{if(cur&&cur!==m.result)o+='<button class="jB" onclick="__umlJ.jSend('+ki+')" '+(J.busy?'disabled':'')+'>Жіберу</button>';else if(m.result)o+='<span class="jChip wait">Жіберілді · мұғалім бекітеді</span>';else o+='<span class="jChip">'+(bd?'Барлық тақтаны белгілеңіз':'Нәтиже күтілуде')+'</span>'}
    o+='</div>'});o+='</div>'})}
  o+='<div style="margin-top:14px"><button class="jB alt" onclick="__umlJ.jRefresh()">Жаңарту</button> <button class="jB alt" onclick="__umlJ.jLogout()">Шығу (кодты өшіру)</button></div></div>';r.innerHTML=o}
-Object.assign(window.__umlJ,{jClose:closeJudge,jLogin:loginJ,jLogout:logoutJ,jTab:t=>{J.tab=t;renderJ()},jPick:chooseJ,jSend:sendJ,jRefresh:()=>{J.msg='';loadJ()},openJudge,_J:()=>J});
+Object.assign(window.__umlJ,{jClose:closeJudge,jLogin:loginJ,jLogout:logoutJ,jTab:t=>{J.tab=t;renderJ()},jPick:chooseJ,jBoard:chooseB,jScore:chooseS,jSend:sendJ,jRefresh:()=>{J.msg='';loadJ()},openJudge,_J:()=>J});
 
 /* кіру батырмасы (оқушылар үшін) */
 function btn(){if($('jEnter'))return;const b=document.createElement('button');b.id='jEnter';b.type='button';b.textContent='🧑‍⚖️ Төреші';b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9998;border:0;border-radius:24px;padding:10px 16px;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25);cursor:pointer;background:#5b3fa8;color:#fff';b.onclick=openJudge;document.body.appendChild(b)}
