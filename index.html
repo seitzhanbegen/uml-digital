@@ -2139,8 +2139,9 @@ const rounds=()=>[...new Set((comp.matches||[]).filter(m=>m.b).map(m=>m.round))]
 const lastRound=()=>{const r=rounds();if(!r.length)return 0;const open=r.find(n=>(comp.matches||[]).some(m=>m.round===n&&m.b&&!doneM(m)));return open!==undefined?open:r[r.length-1]};
 const IR=m=>((typeof comp!=='undefined'&&comp&&comp.sport==='chess')?(comp.individualResults&&comp.individualResults[m.id]):(comp.judgeMeta&&comp.judgeMeta[m.id]))||{};
 function gradeRange(){const a=String(comp.age||'');if(/5\s*[–-]\s*6/.test(a))return[7,8];if(/7\s*[–-]\s*8/.test(a))return[9,11];if(/9\s*[–-]\s*11/.test(a))return[9,11];return[7,11]}
-function judgeProblem(j){if(!j.active)return'өшірілген';if(j.grade==null)return'сыныбы белгісіз';const[lo,hi]=gradeRange();
- if(j.grade<lo||j.grade>hi)return'бұл санатқа сынып ережесі бойынша жарамайды ('+lo+(hi>lo?'–'+hi:'')+'-сынып керек)';
+const isTeacherJ=j=>normCls(j.class)==='мұғалім';
+function judgeProblem(j){if(!j.active)return'өшірілген';if(!isTeacherJ(j)&&j.grade==null)return'сыныбы белгісіз';const[lo,hi]=gradeRange();
+ if(!isTeacherJ(j)&&(j.grade<lo||j.grade>hi))return'бұл санатқа сынып ережесі бойынша жарамайды ('+lo+(hi>lo?'–'+hi:'')+'-сынып керек)';
  if((comp.entries||[]).some(e=>norm(e.name)===norm(j.name)||[...(e.boys||[]),...(e.girls||[]),...(e.players||[])].some(x=>norm(x)===norm(j.name))))return'осы жарыстың қатысушысы';return''}
 function matchAllows(j,m){const jc=normCls(j.class);if(!jc)return true;return![m.a,m.b].some(id=>{const e=entryOf(id);return e&&normCls(e.className)===jc})}
 const picked=()=>roster.filter(j=>(comp.judgePick||{})[j.id]&&!judgeProblem(j));
@@ -2214,8 +2215,8 @@ async function unlockMatch(m){if(!confirm('Бұл нәтиже бекітілг�
   const cur=IR(m),nx=Object.assign({},cur,{locked:false,status:'provisional'});if(isChess())comp.individualResults[m.id]=nx;else{comp.judgeMeta=comp.judgeMeta||{};comp.judgeMeta[m.id]=nx}persist();renderAll();alert('Нәтиже ашылды. Енді жаңа нәтижені таңдаңыз.')}
  catch(e){alert('Нәтижені ашу мүмкін болмады: '+e.message);renderAll()}}
 
-async function addJudge(){const name=($('jName').value||'').trim(),grade=Number($('jGrade').value),cls=($('jCls').value||'').trim();
- if(!name)return alert('Оқушының аты-жөнін жазыңыз.');if(!(grade>=5&&grade<=11))return alert('Сыныбын таңдаңыз.');if(!tcode())return alert('Алдымен ☁ Синхрондау кодын енгізіңіз.');
+async function addJudge(){const name=($('jName').value||'').trim(),isT=$('jGrade').value==='T',grade=isT?null:Number($('jGrade').value),cls=isT?'Мұғалім':($('jCls').value||'').trim();
+ if(!name)return alert('Төрешінің аты-жөнін жазыңыз.');if(!isT&&!(grade>=5&&grade<=11))return alert('Сыныбын таңдаңыз немесе «Мұғалім» таңдаңыз.');if(!tcode())return alert('Алдымен ☁ Синхрондау кодын енгізіңіз.');
  busy=true;msg='';renderPanel();
  try{let r=null,code='';for(let i=0;i<4;i++){code=genCode();r=await rpc('uml_t_judge_save',{p_code:tcode(),p_id:null,p_name:name,p_grade:grade,p_class:cls||null,p_active:true,p_judge_code:code});if(!(r&&r.error==='code_taken'))break}
   if(!r||!r.ok)throw new Error((r&&r.error)||'белгісіз қате');newCode={name,code};comp.judgePick=comp.judgePick||{};comp.judgePick[r.id]=true;persist();if($('jName')){$('jName').value='';$('jCls').value='';$('jGrade').value=''}await refreshRoster()}
@@ -2245,7 +2246,7 @@ function renderPanel(){let card=$('judgeCard');const st=$('standings'),host=st&&
  if(!roster.length)html+='<p class="muted">Әзірге төреші жоқ. Төменнен қосыңыз.</p>';
  else html+='<table><tr><th>Осы жарыста</th><th>Аты-жөні</th><th>Сынып</th><th>Деңгей</th><th>Төрелеген</th><th>Бекітілу</th><th>Күйі</th><th></th></tr>'+roster.map(j=>{const lv=levelOf(j),pr=judgeProblem(j);
   return '<tr><td><input type="checkbox" '+((comp.judgePick||{})[j.id]?'checked':'')+(pr?' disabled':'')+' onchange="__umlJ.pick(\''+h(j.id)+'\',this.checked)"></td><td>'+h(j.name)+'</td><td>'+h(j.class||'')+(j.grade?' ('+j.grade+')':'')+'</td><td>'+h(lv.name)+'</td><td>'+lv.done+(j.provisional?' (+'+j.provisional+' уақытша)':'')+'</td><td>'+(lv.done?pct(lv.rate):'—')+'</td><td>'+(pr?'<small style="color:#c0392b">'+h(pr)+'</small>':'<small>жарайды</small>')+'</td><td><button class="alt" onclick="__umlJ.reset(\''+h(j.id)+'\')">Жаңа код</button> <button class="alt" onclick="__umlJ.active(\''+h(j.id)+'\','+(j.active?'false':'true')+')">'+(j.active?'Өшіру':'Қосу')+'</button></td></tr>'}).join('')+'</table>';
- html+='<div class="grid" style="margin-top:10px"><div><label>Төреші оқушының аты-жөні</label><input id="jName" placeholder="Толық аты-жөні"></div><div><label>Сыныбы (нөмірі)</label><select id="jGrade"><option value="">—</option>'+[5,6,7,8,9,10,11].map(n=>'<option>'+n+'</option>').join('')+'</select></div><div><label>Сынып әрпі (мысалы, 8А)</label><input id="jCls" placeholder="8А"></div></div><div class="actions"><button onclick="__umlJ.add()" '+(busy?'disabled':'')+'>Төреші қосу және код беру</button></div>';
+ html+='<div class="grid" style="margin-top:10px"><div><label>Төрешінің аты-жөні (оқушы немесе мұғалім)</label><input id="jName" placeholder="Толық аты-жөні"></div><div><label>Сыныбы (нөмірі)</label><select id="jGrade"><option value="">—</option><option value="T">Мұғалім</option>'+[5,6,7,8,9,10,11].map(n=>'<option>'+n+'</option>').join('')+'</select></div><div><label>Сынып әрпі (мысалы, 8А)</label><input id="jCls" placeholder="8А"></div></div><div class="actions"><button onclick="__umlJ.add()" '+(busy?'disabled':'')+'>Төреші қосу және код беру</button></div>';
  const rs=rounds(),cr=lastRound();
  html+='<h3>Ойындарды төрешілерге беру</h3><div class="actions"><button onclick="__umlJ.publish()" '+(busy?'disabled':'')+'>'+(cr?cr+'-турды төрешілерге беру':'Алдымен жеребе құрыңыз')+'</button><button class="alt" onclick="__umlJ.pull()" '+(busy?'disabled':'')+'>Нәтижелерді алу</button></div>';
  if(rs.length){html+='<table><tr><th>Тур</th><th>Ойын</th><th>Төреші</th><th>Нәтиже</th><th>Күйі</th></tr>'+(comp.matches||[]).filter(m=>m.b).map(m=>{const r=IR(m),a=entryOf(m.a)||{},b=entryOf(m.b)||{},jid=(comp.judgeAssign||{})[m.id],j=roster.find(x=>x.id===jid);
