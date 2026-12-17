@@ -1,0 +1,29 @@
+# ҰМЛ DIGITAL: тегін Supabase сервері 7 күн тыныш тұрса «ұйықтап» қалады.
+# Бұл тапсырма күн сайын серверге бір рет жеңіл сұрау жібереді. Тегін (GitHub Actions).
+name: Серверді ояту
+on:
+  schedule:
+    - cron: "17 2 * * *"   # күн сайын 07:17 (Ақтау уақыты)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Серверге сұрау
+        run: |
+          curl -fsS -X POST "https://bwvpfmkprkjpuhunjxak.supabase.co/rest/v1/rpc/uml_ping" \
+            -H "apikey: sb_publishable_mLgPETv6dDN6rsoDa2kOcA_PdajqsT9" \
+            -H "Authorization: Bearer sb_publishable_mLgPETv6dDN6rsoDa2kOcA_PdajqsT9" \
+            -H "Content-Type: application/json" -d '{}'
+      # GitHub 60 күн өзгеріс болмаса жоспарлы тапсырмаларды тоқтатады — айына бір рет белгі қалдырамыз
+      - name: Айлық белгі
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d)" = "01" ]; then
+            git clone -q --depth 1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" repo
+            cd repo && date -u +%F > .github/heartbeat
+            git -c user.name="uml-bot" -c user.email="uml-bot@users.noreply.github.com" commit -qam "heartbeat" || git add .github/heartbeat && git -c user.name="uml-bot" -c user.email="uml-bot@users.noreply.github.com" commit -qm "heartbeat" || true
+            git push -q || true
+          fi

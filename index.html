@@ -2073,7 +2073,12 @@ function gate(){
  '<label style="font-size:13px;font-weight:600">Пароль</label><input id="gPass" type="password" autocomplete="current-password" placeholder="кемінде 6 таңба" style="width:100%;padding:12px;border:1px solid #9bb;border-radius:12px;margin:4px 0 10px;font-size:16px">'+
  '<div id="gLegacyBox" style="display:none"><label style="font-size:13px;font-weight:600">Ескі синхрондау коды (бұрынғы жарыстарыңыз болса)</label><input id="gLegacy" autocomplete="off" placeholder="міндетті емес" style="width:100%;padding:12px;border:1px solid #9bb;border-radius:12px;margin:4px 0 10px;font-size:16px"></div>'+
  '<button id="gGo" type="button" style="width:100%;padding:14px;border:0;border-radius:14px;background:#12906f;color:#fff;font-size:17px;font-weight:700;cursor:pointer">Кіру</button>'+
- '<p id="gMsg" style="color:#c0392b;min-height:20px;margin:10px 0 0;font-size:14px"></p></div>';
+ '<p id="gMsg" style="color:#c0392b;min-height:20px;margin:10px 0 0;font-size:14px"></p>'+
+ '<button id="gForgot" type="button" style="background:none;border:0;color:#0e7aa8;font-weight:600;cursor:pointer;padding:6px 0;font-size:14px">Парольді ұмыттым?</button>'+
+ '<div id="gForgotBox" style="display:none;margin-top:8px;padding:12px;border-radius:14px;background:#f3f8fc;font-size:14px;line-height:1.45">Почтаңызды жазып, «Сұрау жіберу» басыңыз. Админ сізге уақытша пароль береді (WhatsApp не телефон арқылы).'+
+ '<input id="gFMail" type="email" placeholder="Почтаңыз" style="width:100%;margin:8px 0;padding:11px;border:1px solid #cfdbe6;border-radius:12px;font-size:15px;box-sizing:border-box">'+
+ '<input id="gFNote" placeholder="Телефон не мектеп (міндетті емес)" style="width:100%;margin:0 0 8px;padding:11px;border:1px solid #cfdbe6;border-radius:12px;font-size:15px;box-sizing:border-box">'+
+ '<button id="gFGo" type="button" style="width:100%;padding:11px;border:0;border-radius:12px;background:#0e7aa8;color:#fff;font-weight:700;cursor:pointer">Сұрау жіберу</button><p id="gFMsg" style="margin:8px 0 0;color:#12906f"></p></div></div>';
  document.body.appendChild(g);
  let mode='in';
  const set=m=>{mode=m;$('gTabIn').style.cssText+=m==='in'?';background:#0e7aa8;color:#fff':';background:#fff;color:#0e7aa8';$('gTabUp').style.cssText+=m==='up'?';background:#0e7aa8;color:#fff':';background:#fff;color:#0e7aa8';
@@ -2086,7 +2091,9 @@ function gate(){
    const prev=LS.get('uml_acct_email');code=r.token;email=r.email;LS.set('uml_sync_code',code);LS.set('uml_acct_email',email);
    g.remove();await first(prev&&prev!==email);ui();
   }catch(er){$('gMsg').style.color='#c0392b';$('gMsg').textContent='Желі қатесі. Интернетті тексеріп, қайта басыңыз.';$('gGo').disabled=false}};
- $('gGo').onclick=go;$('gPass').onkeydown=e=>{if(e.key==='Enter')go()};$('gMail').onkeydown=e=>{if(e.key==='Enter')$('gPass').focus()};
+ $('gGo').onclick=go;
+ $('gForgot').onclick=()=>{const b=$('gForgotBox');b.style.display=b.style.display==='none'?'block':'none';$('gFMail').value=$('gMail').value};
+ $('gFGo').onclick=async()=>{const e=$('gFMail').value.trim();if(!e){$('gFMsg').textContent='Почтаны жазыңыз';return}$('gFGo').disabled=true;try{const r=await rpc('uml_pw_request',{p_email:e,p_note:$('gFNote').value});$('gFMsg').style.color=r.error?'#c0392b':'#12906f';$('gFMsg').textContent=r.error==='bad_email'?'Почта дұрыс емес':r.error?'Қате, кейінірек қайталаңыз':'✓ Сұрау жіберілді. Админ жақын арада хабарласады.'}catch(x){$('gFMsg').textContent='Желі қатесі'}$('gFGo').disabled=false};$('gPass').onkeydown=e=>{if(e.key==='Enter')go()};$('gMail').onkeydown=e=>{if(e.key==='Enter')$('gPass').focus()};
 }
 
 /* ---------- Күй батырмасы ---------- */
@@ -2519,11 +2526,11 @@ async function open(){
 function who(){
  const rl={teacher:'👩‍🏫 Мұғалім',methodist:'🧭 Әдіскер',admin:'⭐ Админ'}[me.role];
  $('mWho').innerHTML='<span class="m-role '+me.role+'">'+rl+'</span> <span class="muted" style="font-size:13px">'+h(me.full_name||me.email)+(me.district?' · '+h(me.district):'')+'</span>';
- const T=[['list','🏆 Жарыстар']];if(me.role!=='teacher')T.push(['new','＋ Жаңа жарыс']);if(me.role==='admin')T.push(['codes','🔑 Әдіскер кодтары']);T.push(['profile','👤 Профиль']);
+ const T=[['list','🏟 Жарыстар'],['rating','🏆 Аудан рейтингі']];if(me.role!=='teacher')T.push(['new','＋ Жаңа жарыс']);if(me.role==='admin')T.push(['codes','🔑 Әдіскер кодтары'],['users','👥 Пайдаланушылар']);T.push(['profile','👤 Профиль']);
  $('mTabs').innerHTML=T.map(t=>'<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('');
  $('mTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 }
-function go(t){stop();tab=t;who();if(t==='list')list();else if(t==='new')compForm(null);else if(t==='codes')codes();else if(t==='profile')profile(false)}
+function go(t){stop();tab=t;who();if(t==='list')list();else if(t==='new')compForm(null);else if(t==='codes')codes();else if(t==='users')users();else if(t==='rating')rating();else if(t==='profile')profile(false)}
 function stop(){if(poll){clearInterval(poll);poll=null}}
 
 /* ---------- профиль ---------- */
@@ -2533,10 +2540,11 @@ function profile(first){
  '<div class="m-form"><div><label>Аты-жөніңіз</label><input id="mpN" value="'+h(me.full_name||'')+'" placeholder="Мысалы: Бегенов Сейітжан"></div>'+
  '<div><label>Мектеп</label><input id="mpS" value="'+h(me.school||'')+'" placeholder="Мысалы: Ақшұқыр мектеп-лицейі"></div>'+
  '<div><label>Аудан / қала</label><input id="mpD" list="mDl" value="'+h(me.district||'')+'" '+(me.role!=='teacher'?'disabled':'')+' placeholder="Тізімнен таңдаңыз">'+dl+'</div></div>'+
- '<div class="actions"><button id="mpSave">Сақтау</button></div>'+
+ '<div class="actions"><button id="mpSave">Сақтау</button></div>'+(first?'':'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 8px">🔒 Парольді ауыстыру</h3><div class="m-form"><div><label>Қазіргі пароль</label><input id="mpO" type="password" autocomplete="current-password"></div><div><label>Жаңа пароль (кемінде 6 таңба)</label><input id="mpW" type="password" autocomplete="new-password"></div></div><div class="actions"><button class="alt" id="mpPw">Парольді ауыстыру</button></div>')+
  (me.role==='teacher'?'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 6px">Әдіскерсіз бе?</h3><p class="muted" style="margin:0 0 10px">Админнен алған 8 таңбалы кодты енгізіңіз — аккаунтыңыз әдіскер аккаунтына айналады.</p><div class="m-row"><input id="mInv" placeholder="Мысалы: A7K2M9QX" style="max-width:220px;text-transform:uppercase"><button class="alt" id="mInvGo">Кодты енгізу</button></div>':'')+'</div>';
  $('mpSave').onclick=async()=>{const r=await rpc('uml_m_profile',{p_full_name:$('mpN').value,p_school:$('mpS').value,p_district:$('mpD').value});
   if(!r.ok)return toast(em(r));me=r;toast('Сақталды ✓');if(first){tab='list';who();list()}else who()};
+ if($('mpPw'))$('mpPw').onclick=async()=>{const r=await rpc('uml_pw_change',{p_old:$('mpO').value,p_new:$('mpW').value});if(!r.ok)return toast(r.error==='bad_login'?'Қазіргі пароль қате':r.error==='short_password'?'Жаңа пароль кемінде 6 таңба':em(r));$('mpO').value=$('mpW').value='';toast('Пароль ауыстырылды ✓')};
  if($('mInvGo'))$('mInvGo').onclick=async()=>{const r=await rpc('uml_m_redeem',{p_invite:$('mInv').value});if(!r.ok)return toast(em(r));me=r;toast('Құттықтаймыз! Сіз енді әдіскерсіз 🧭');tab='list';who();list()};
 }
 
@@ -2584,7 +2592,7 @@ function compForm(c){
  (c.id?'<div><label>Кезең</label><select id="mcSt">'+sel(c.status,Object.entries(CST))+'</select></div>':'')+
  '</div><p class="muted" style="font-size:13px">👨‍⚖️ Бас төреші — жарысты өткізетін адам. Ол ҰМЛ-ға осы поштамен кіріп, жеребе тасталған соң «🏁 Жарысты ашу» батырмасын баса алады.</p>'+
  '<div class="actions"><button id="mcSave">'+(c.id?'Сақтау':'Жарысты ашу')+'</button>'+(c.id?'<button class="alt" id="mcPurge">🧹 Құжаттарды тазалау</button><button class="alt" id="mcDel" style="color:var(--bad)">Жарысты өшіру</button>':'')+'</div>'+
- (c.id?'<p class="muted" style="font-size:13px">«Құжаттарды тазалау» — жарыс біткен соң балалардың куәлік, анықтама файлдарын серверден біржола өшіреді (жеке деректерді қорғау). Өтінімдер мен жеребе сақталады.</p>':'')+'</div>';
+ '<p class="muted" style="font-size:13px">🛡 Жеке деректерді қорғау: жүктелген құжаттар жарыс күнінен <b>30 күн</b> өткен соң серверден автоматты өшіріледі. Өтінімдер, жеребе және нәтижелер сақталады.'+(c.id?' «Құжаттарды тазалау» батырмасы оларды қазір өшіреді.':'')+'</p>'+'</div>';
  const fill=()=>{const s=(SPORTS||[]).find(x=>x.id===$('mcS').value)||SPORTS[0];
   const K=s.type==='team'?[['team','Командалық']]:s.type==='individual'?[['individual','Жекелей']]:[['individual','Жекелей'],['team','Командалық']];
   $('mcK').innerHTML=sel(c.kind&&K.some(k=>k[0]===c.kind)?c.kind:K[0][0],K);
@@ -2594,7 +2602,9 @@ function compForm(c){
  fill();$('mcS').onchange=()=>{c={...c,kind:null,age_cat:null,system:null};fill()};
  $('mcSave').onclick=async()=>{const R=$('mcR').value;const p={id:c.id||'',title:$('mcT').value,sport:$('mcS').value,kind:$('mcK').value,age_cat:$('mcA').value,gender_cat:$('mcGn').value,
   system:$('mcY').value,chief_email:$('mcJ').value,district:$('mcD')?$('mcD').value:'',reg_deadline:R?new Date(R).toISOString():'',comp_date:$('mcC').value,place:$('mcP').value,status:$('mcSt')?$('mcSt').value:''};
-  const r=await rpc('uml_m_comp_save',{p});if(!r.ok)return toast(r.error==='bad_email'?'Бас төрешінің поштасы дұрыс емес':em(r));toast('Сақталды ✓ Мұғалімдер өтінім бере алады');go('list')};
+  const r=await rpc('uml_m_comp_save',{p});if(!r.ok)return toast(r.error==='bad_email'?'Бас төрешінің поштасы дұрыс емес':em(r));
+  if(p.chief_email){const k=await rpc('uml_m_email_known',{p_email:p.chief_email});if(k.ok&&!k.known){alert('⚠ Сақталды. Бірақ '+p.chief_email+' поштасы ҰМЛ-ға әлі тіркелмеген.\nБас төреші осы поштамен тіркелуі керек — сонда жарыс оның тізімінде шығады.');go('list');return}}
+  toast('Сақталды ✓ Мұғалімдер өтінім бере алады');go('list')};
  if($('mcDel'))$('mcDel').onclick=async()=>{if(!confirm('«'+c.title+'» жарысы, барлық өтінімдері мен құжаттары өшіріледі. Жалғастырасыз ба?'))return;
   const r=await rpc('uml_m_comp_del',{p_id:c.id});if(!r.ok)return toast(em(r));files({action:'purge'});toast('Өшірілді');go('list')};
  if($('mcPurge'))$('mcPurge').onclick=async()=>{if(!confirm('Барлық жүктелген құжат файлдары біржола өшіріледі. Жалғастырасыз ба?'))return;
@@ -2634,7 +2644,7 @@ function renderApp(){
  '<h3>2. Қатысушылар</h3><div id="maParts">'+(app.parts||[]).map((p,i)=>prow(p,i,ro)).join('')+'</div>'+
  (ro?'':'<div class="m-row"><button class="alt" id="maAdd">＋ Оқушы қосу</button><button id="maSave">💾 Сақтау</button></div>')+
  (saved?'<h3>3. Құжаттар <span class="muted" style="font-size:14px;font-weight:600">'+have+' / '+need+'</span></h3><div class="m-progress"><i style="width:'+pc+'%"></i></div>'+
- '<h4 style="margin:14px 0 8px">Мектеп құжаттары</h4><div class="m-docs">'+SCHOOL_DOCS.map(d=>slot(d[0],d[1],d[2],null,ro)).join('')+'</div>'+
+ '<p class="muted" style="font-size:12.5px;margin:6px 0 0">🛡 Құжаттарды тек сіз бен әдіскер көресіз. Жарыстан 30 күн өткен соң олар автоматты өшіріледі.</p><h4 style="margin:14px 0 8px">Мектеп құжаттары</h4><div class="m-docs">'+SCHOOL_DOCS.map(d=>slot(d[0],d[1],d[2],null,ro)).join('')+'</div>'+
  (app.status!=='approved'&&!app.doctor_ok?'<p class="muted" style="font-size:13px;margin:8px 0 0">💡 Өтінімде дәрігердің қолы мен мөрі болуы керек — әдіскер соны тексереді.</p>':'')+
  (app.parts||[]).filter(p=>p.id).map((p,i)=>'<div class="m-part"><div class="ph"><span class="num">'+(i+1)+'</span><b>'+h(p.full_name)+'</b><span class="muted">'+h(p.grade||'')+'</span></div><div class="m-docs">'+
    PART_DOCS.map(d=>slot(d[0],d[1],d[2],p.id,ro)).join('')+'</div></div>').join('')+
@@ -2802,8 +2812,72 @@ function guard(){
  const md=window.makeDraw;window.makeDraw=function(){if(typeof comp!=='undefined'&&comp&&comp.mandate&&comp.mandate.lock)return lockedDraw(()=>md.apply(this,arguments));return md.apply(this,arguments)};
  const oc=window.openCompetition;if(typeof oc==='function')window.openCompetition=function(){const r=oc.apply(this,arguments);
   try{if(comp&&comp.mandate&&$('cmeta')&&!$('cmetaM')){const d=document.createElement('div');d.id='cmetaM';d.className='m-chip draw';d.style.marginTop='8px';
-   d.textContent='🔐 Жеребе мандат комиссиясында тасталды · тексеру коды: '+comp.mandate.seed;$('cmeta').after(d)}else if($('cmetaM')&&!(comp&&comp.mandate))$('cmetaM').remove()}catch(e){}return r};
+   d.textContent='🔐 Жеребе мандат комиссиясында тасталды · тексеру коды: '+comp.mandate.seed;$('cmeta').after(d)}else if($('cmetaM')&&!(comp&&comp.mandate))$('cmetaM').remove();resultCard()}catch(e){}return r};
 }
+
+/* ---------- пайдаланушылар мен резерв (админ) ---------- */
+async function users(q){
+ const r=await rpc('uml_admin_users',{p_q:q||''});if(!r.ok){body().innerHTML='<div class="card m-empty">'+h(em(r))+'</div>';return}
+ const RL={teacher:'Мұғалім',methodist:'Әдіскер',admin:'Админ'};
+ body().innerHTML=(r.requests.length?'<div class="card" style="border-color:#f5c26b;background:#fffaf0"><h2 style="margin-top:0">🔔 Парольді қалпына келтіру сұраулары ('+r.requests.length+')</h2>'+
+  r.requests.map(x=>'<div class="m-doc has" style="margin:8px 0"><span class="ic">🔑</span><span class="tx"><b>'+h(x.email)+'</b><small>'+h(fdt(x.at))+(x.note?' · '+h(x.note):'')+(x.exists?'':' · <span style="color:var(--bad)">мұндай аккаунт жоқ</span>')+'</small></span>'+
+   (x.exists?'<button data-rs="'+h(x.email)+'">Уақытша пароль</button>':'')+'<button class="alt" data-rc="'+x.id+'">✕</button></div>').join('')+'</div>':'')+
+ '<div class="card"><h2 style="margin-top:0">👥 Пайдаланушылар</h2><div class="m-row"><input id="muQ" placeholder="Почта, аты-жөні не мектеп" value="'+h(q||'')+'" style="max-width:320px"><button class="alt" id="muGo">Іздеу</button></div>'+
+ '<div class="m-docs" style="margin-top:12px">'+r.users.map(u=>'<div class="m-doc has"><span class="ic">'+({teacher:'👩‍🏫',methodist:'🧭',admin:'⭐'}[u.role])+'</span><span class="tx"><b>'+h(u.name||u.email)+'</b><small>'+h(u.email)+' · '+RL[u.role]+(u.school?' · '+h(u.school):'')+'</small></span><button class="alt" data-rs="'+h(u.email)+'" title="Уақытша пароль">🔑</button></div>').join('')+'</div></div>'+
+ '<div class="card"><h2 style="margin-top:0">💾 Резервтік көшірме</h2><p class="muted">Сервер әр жексенбі сайын барлық деректің көшірмесін автоматты сақтайды (соңғы 8 апта). Батырма қазір жаңа көшірме жасап, оны компьютеріңізге JSON файл етіп жүктейді. Парольдер файлға кірмейді.</p><button id="muBk">💾 Резервті жүктеп алу</button></div>';
+ $('muGo').onclick=()=>users($('muQ').value);$('muQ').onkeydown=e=>{if(e.key==='Enter')users($('muQ').value)};
+ body().querySelectorAll('[data-rs]').forEach(b=>b.onclick=async()=>{if(!confirm(b.dataset.rs+' үшін уақытша пароль жасалады, оның барлық құрылғыдағы сессиясы жабылады. Жалғастырасыз ба?'))return;
+  const x=await rpc('uml_admin_reset_pw',{p_email:b.dataset.rs});if(!x.ok)return toast(em(x));
+  const t='ҰМЛ DIGITAL: '+x.email+' аккаунтының уақытша паролі: '+x.password+'\nКіргеннен кейін Мандат → Профиль бөлімінде парольді ауыстырыңыз.\nhttps://seitzhanbegen.github.io/uml-digital/';
+  try{await navigator.clipboard.writeText(t);alert('Уақытша пароль: '+x.password+'\n\nХабарлама көшірілді — мұғалімге WhatsApp арқылы жіберіңіз.')}catch(e){prompt('Мұғалімге жіберіңіз:',t)}users(q)});
+ body().querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{await rpc('uml_admin_req_close',{p_id:+b.dataset.rc});users(q)});
+ $('muBk').onclick=async()=>{const x=await rpc('uml_admin_backup');if(!x.ok)return toast(em(x));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(x.data)],{type:'application/json'}));a.download='UML_rezerv_'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('Резерв жүктелді ✓')};
+}
+
+/* ---------- аудан рейтингі ---------- */
+async function rating(dist,year){
+ const now=new Date(),y0=now.getMonth()>=8?now.getFullYear():now.getFullYear()-1;year=year===undefined?y0:year;
+ const r=await rpc('uml_m_rating',{p_district:dist||'',p_year:year});if(!r.ok){body().innerHTML='<div class="card m-empty">'+h(em(r))+'</div>';return}
+ const ds=[...new Set([...(r.districts||[]),...(r.district?[r.district]:[]),...DISTRICTS])];
+ const yrs=[y0,y0-1,y0-2].map(y=>'<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'–'+(y+1)+' оқу жылы</option>').join('')+'<option value=""'+(year===null?' selected':'')+'>Барлық уақыт</option>';
+ const med=(n,e)=>n?'<span title="'+n+'">'+e.repeat(Math.min(n,3))+(n>3?'×'+n:'')+'</span>':'';
+ body().innerHTML='<div class="card"><h2 style="margin-top:0">🏆 Аудан мектептерінің рейтингі</h2><div class="m-row"><select id="mrD" style="max-width:260px">'+ds.map(d=>'<option'+(d===r.district?' selected':'')+'>'+h(d)+'</option>').join('')+'</select><select id="mrY" style="max-width:220px">'+yrs+'</select></div>'+
+ '<p class="muted" style="font-size:13px">Ұпай: '+(r.pts||[]).map((v,i)=>(i+1)+'-орын '+v).join(' · ')+'. Әр жарыстың нәтижесін бас төреші жарыс бөлімінен жібереді.</p>'+
+ (r.rows.length?'<div style="overflow-x:auto"><table><tr><th>#</th><th>Мектеп</th><th>Ұпай</th><th>🥇🥈🥉</th><th>Жарыс</th></tr>'+r.rows.map((x,i)=>'<tr'+(i<3?' style="font-weight:700;background:'+['#fff7d6','#f1f5f9','#fbeee4'][i]+'"':'')+'><td>'+(['🥇','🥈','🥉'][i]||i+1)+'</td><td>'+h(x.school)+'</td><td><b>'+(+x.points)+'</b></td><td>'+med(x.gold,'🥇')+med(x.silver,'🥈')+med(x.bronze,'🥉')+'</td><td>'+x.comps+'</td></tr>').join('')+'</table></div>'+
+  '<h3>Есепке кірген жарыстар ('+r.comps.length+')</h3><ul>'+r.comps.map(c=>'<li>'+h(c.title)+' <span class="muted">· '+h([c.age,c.gender,fd(c.date)].filter(Boolean).join(' · '))+'</span></li>').join('')+'</ul>'
+ :'<div class="m-empty"><div class="e">📊</div>Бұл кезеңде нәтиже жіберілген жарыс әлі жоқ.</div>')+
+ (me.role!=='teacher'?'<hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3 style="margin:0 0 6px">⚙ Ұпай кестесі</h3><p class="muted" style="font-size:13px;margin:0 0 8px">1-орыннан бастап үтірмен жазыңыз. Бұрын жіберілген нәтижелер қайта жіберілгенде жаңа кестемен есептеледі.</p><div class="m-row"><input id="mrP" value="'+h((r.pts||[]).join(', '))+'" style="max-width:320px"><button class="alt" id="mrPS">Сақтау</button></div>':'')+
+ '<div class="actions m-noprint"><button class="alt" onclick="window.print()">🖨 Басып шығару</button></div></div>';
+ $('mrD').onchange=$('mrY').onchange=()=>rating($('mrD').value,$('mrY').value===''?null:+$('mrY').value);
+ if($('mrPS'))$('mrPS').onclick=async()=>{const a=$('mrP').value.split(/[,\s]+/).map(Number).filter(n=>n>=0&&Number.isFinite(n));if(!a.length)return toast('Ұпайларды жазыңыз');
+  const x=await rpc('uml_m_points_save',{p_district:$('mrD').value,p_pts:a});if(!x.ok)return toast(em(x));toast('Сақталды ✓');rating($('mrD').value,year)};
+}
+
+/* ---------- жарыс нәтижесін рейтингке жіберу ---------- */
+function readStandings(){
+ const t=document.querySelector('#standings table');if(!t)return[];
+ const rows=[...t.querySelectorAll('tr')],hd=[...rows[0].children].map(x=>x.textContent.trim().toLowerCase());
+ const iP=hd.findIndex(x=>/орын/.test(x)),iN=hd.findIndex(x=>/команда|қатысушы|спортшы|аты/.test(x)),iS=hd.findIndex(x=>/мектеп/.test(x));
+ return rows.slice(1).map(r=>{const c=[...r.children].map(x=>x.textContent.trim());const name=c[iN<0?1:iN]||'';
+  const e=(comp.entries||[]).find(z=>z.name===name);return {place:parseInt(c[iP<0?0:iP],10)||'',name,school:(iS>=0?c[iS]:'')||(e&&e.school)||name}}).filter(x=>x.name);
+}
+function resultCard(){
+ let k=$('mResCard');if(typeof comp==='undefined'||!comp||!comp.mandate){if(k)k.remove();return}
+ if(!k){k=document.createElement('div');k.id='mResCard';k.className='card';const st=$('standings');(st&&st.closest('.card')||$('competition')).after(k)}
+ k.innerHTML='<h2>5. Аудан рейтингіне жіберу</h2><p class="muted">Жарыс аяқталған соң орындарды тексеріп, рейтингке жіберіңіз. Мектептер ұпайы аудан кестесіне түседі.'+(comp.mandate.sent?' <b style="color:var(--ok)">✓ Жіберілген ('+h(fdt(comp.mandate.sent))+')</b>':'')+'</p><button id="mResGo">📤 Нәтижені жіберу</button><div id="mResBox"></div>';
+ $('mResGo').onclick=()=>{const L=readStandings();if(!L.length)return toast('Қорытынды кесте әлі жоқ');
+  $('mResBox').innerHTML='<div style="overflow-x:auto;margin-top:10px"><table><tr><th>Орын</th><th>Қатысушы / команда</th><th>Мектеп</th></tr>'+L.map((x,i)=>'<tr><td><input data-pl="'+i+'" type="number" min="1" value="'+x.place+'" style="width:70px"></td><td>'+h(x.name)+'</td><td><input data-sc="'+i+'" value="'+h(x.school)+'"></td></tr>').join('')+'</table></div><div class="actions"><button id="mResSend">✅ Растап, жіберу</button></div>';
+  $('mResSend').onclick=async()=>{const rows=L.map((x,i)=>({name:x.name,place:body2('[data-pl="'+i+'"]').value,school:body2('[data-sc="'+i+'"]').value}));
+   const r=await rpc('uml_m_result_submit',{p_comp:comp.mandate.id,p_rows:rows});if(!r.ok)return toast(em(r));comp.mandate.sent=new Date().toISOString();try{persist()}catch(e){}toast('Рейтингке жіберілді ✓ ('+r.rows+')');resultCard()}};
+}
+const body2=q=>document.querySelector('#mResCard '+q);
+
+/* ---------- сайт жаңарды ма? ---------- */
+const SITE_V='37';
+async function verCheck(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+ if(j.v&&String(j.v)!==SITE_V&&!$('mNewVer')){const d=document.createElement('div');d.id='mNewVer';d.className='m-toast';d.style.cssText+=';bottom:auto;top:14px;background:#0f5c8a;cursor:pointer;display:flex;gap:10px;align-items:center';
+  d.innerHTML='🔄 Сайт жаңарды! <b style="text-decoration:underline">Бетті жаңарту</b>';d.onclick=()=>location.reload();document.body.appendChild(d)}}catch(e){}}
 
 /* ---------- әдіскер кодтары (админ) ---------- */
 async function codes(){
@@ -2818,6 +2892,7 @@ async function codes(){
 }
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();guard()});else{mount();guard()}
+setTimeout(verCheck,4000);setInterval(verCheck,10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 })();
 </script>
 
