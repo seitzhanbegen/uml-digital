@@ -2540,10 +2540,11 @@ function profile(first){
  '<div class="m-form"><div><label>Аты-жөніңіз</label><input id="mpN" value="'+h(me.full_name||'')+'" placeholder="Мысалы: Бегенов Сейітжан"></div>'+
  '<div><label>Мектеп</label><input id="mpS" value="'+h(me.school||'')+'" placeholder="Мысалы: Ақшұқыр мектеп-лицейі"></div>'+
  '<div><label>Аудан / қала</label><input id="mpD" list="mDl" value="'+h(me.district||'')+'" '+(me.role!=='teacher'?'disabled':'')+' placeholder="Тізімнен таңдаңыз">'+dl+'</div></div>'+
- '<div class="actions"><button id="mpSave">Сақтау</button></div>'+(first?'':'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 8px">🔒 Парольді ауыстыру</h3><div class="m-form"><div><label>Қазіргі пароль</label><input id="mpO" type="password" autocomplete="current-password"></div><div><label>Жаңа пароль (кемінде 6 таңба)</label><input id="mpW" type="password" autocomplete="new-password"></div></div><div class="actions"><button class="alt" id="mpPw">Парольді ауыстыру</button></div>')+
+ '<div class="actions"><button id="mpSave">Сақтау</button></div>'+(first?'':'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 6px">📲 Telegram хабарламалары</h3><p class="muted" style="margin:0 0 10px">Өтінім қабылданғанда не қайтарылғанда, жеребе тасталғанда, тіркеу жабылуға жақындағанда Telegram-ға бірден хабар келеді.</p><div id="mTg" class="m-row"><span class="muted">Тексерілуде…</span></div>')+(first?'':'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 8px">🔒 Парольді ауыстыру</h3><div class="m-form"><div><label>Қазіргі пароль</label><input id="mpO" type="password" autocomplete="current-password"></div><div><label>Жаңа пароль (кемінде 6 таңба)</label><input id="mpW" type="password" autocomplete="new-password"></div></div><div class="actions"><button class="alt" id="mpPw">Парольді ауыстыру</button></div>')+
  (me.role==='teacher'?'<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="margin:0 0 6px">Әдіскерсіз бе?</h3><p class="muted" style="margin:0 0 10px">Админнен алған 8 таңбалы кодты енгізіңіз — аккаунтыңыз әдіскер аккаунтына айналады.</p><div class="m-row"><input id="mInv" placeholder="Мысалы: A7K2M9QX" style="max-width:220px;text-transform:uppercase"><button class="alt" id="mInvGo">Кодты енгізу</button></div>':'')+'</div>';
  $('mpSave').onclick=async()=>{const r=await rpc('uml_m_profile',{p_full_name:$('mpN').value,p_school:$('mpS').value,p_district:$('mpD').value});
   if(!r.ok)return toast(em(r));me=r;toast('Сақталды ✓');if(first){tab='list';who();list()}else who()};
+ if($('mTg'))tgBox();
  if($('mpPw'))$('mpPw').onclick=async()=>{const r=await rpc('uml_pw_change',{p_old:$('mpO').value,p_new:$('mpW').value});if(!r.ok)return toast(r.error==='bad_login'?'Қазіргі пароль қате':r.error==='short_password'?'Жаңа пароль кемінде 6 таңба':em(r));$('mpO').value=$('mpW').value='';toast('Пароль ауыстырылды ✓')};
  if($('mInvGo'))$('mInvGo').onclick=async()=>{const r=await rpc('uml_m_redeem',{p_invite:$('mInv').value});if(!r.ok)return toast(em(r));me=r;toast('Құттықтаймыз! Сіз енді әдіскерсіз 🧭');tab='list';who();list()};
 }
@@ -2815,6 +2816,21 @@ function guard(){
    d.textContent='🔐 Жеребе мандат комиссиясында тасталды · тексеру коды: '+comp.mandate.seed;$('cmeta').after(d)}else if($('cmetaM')&&!(comp&&comp.mandate))$('cmetaM').remove();resultCard()}catch(e){}return r};
 }
 
+/* ---------- Telegram ---------- */
+const tgCall=b=>call(URL_+'/functions/v1/uml-tg',b);
+async function tgBox(){
+ const el=$('mTg');if(!el)return;const st=await rpc('uml_tg_link',{p_action:'status'});
+ if(st.ok&&st.linked){el.innerHTML='<span class="m-chip ok">✓ Қосылған'+(st.name?' · '+h(st.name):'')+'</span><button class="alt" id="mTgOff">Ажырату</button>';
+  $('mTgOff').onclick=async()=>{await rpc('uml_tg_link',{p_action:'unlink'});toast('Telegram ажыратылды');tgBox()};return}
+ el.innerHTML='<button id="mTgOn">📲 Telegram-ды қосу</button>';
+ $('mTgOn').onclick=async()=>{const w=window.open('','_blank');
+  const [i,l]=await Promise.all([tgCall({action:'info'}),rpc('uml_tg_link',{p_action:'link'})]);
+  if(!i.ok||!l.ok){if(w)w.close();return toast(i.error==='no_token'?'Telegram боты әлі баптанбаған — админге хабарласыңыз':em(l.ok?i:l))}
+  const u='https://t.me/'+i.username+'?start='+l.code;if(w)w.location.href=u;else location.href=u;
+  el.innerHTML='<span class="muted">Telegram-да «Start» (Бастау) батырмасын басыңыз, сосын осы бетке оралыңыз…</span>';
+  let n=0;const t=setInterval(async()=>{n++;const s2=await rpc('uml_tg_link',{p_action:'status'});if((s2.ok&&s2.linked)||n>40){clearInterval(t);if(s2.linked)toast('✅ Telegram қосылды');tgBox()}},3000)};
+}
+
 /* ---------- пайдаланушылар мен резерв (админ) ---------- */
 async function users(q){
  const r=await rpc('uml_admin_users',{p_q:q||''});if(!r.ok){body().innerHTML='<div class="card m-empty">'+h(em(r))+'</div>';return}
@@ -2874,7 +2890,7 @@ function resultCard(){
 const body2=q=>document.querySelector('#mResCard '+q);
 
 /* ---------- сайт жаңарды ма? ---------- */
-const SITE_V='37';
+const SITE_V='38';
 async function verCheck(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
  if(j.v&&String(j.v)!==SITE_V&&!$('mNewVer')){const d=document.createElement('div');d.id='mNewVer';d.className='m-toast';d.style.cssText+=';bottom:auto;top:14px;background:#0f5c8a;cursor:pointer;display:flex;gap:10px;align-items:center';
   d.innerHTML='🔄 Сайт жаңарды! <b style="text-decoration:underline">Бетті жаңарту</b>';d.onclick=()=>location.reload();document.body.appendChild(d)}}catch(e){}}
